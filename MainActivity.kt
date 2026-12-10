@@ -39,15 +39,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvQuestHeader: TextView
     private lateinit var tvNextLevelHint: TextView
     private lateinit var progressXp: ProgressBar
+    private lateinit var btnSelectApps: Button
 
-    private val rankOptions = listOf(
-        "E-RANK" to 20,
-        "D-RANK" to 35,
-        "C-RANK" to 50,
-        "B-RANK" to 75,
-        "A-RANK" to 100,
-        "S-RANK" to 150
-    )
+    private val rankOptions = QuestRepository.RANK_TIERS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +56,7 @@ class MainActivity : AppCompatActivity() {
         tvQuestHeader = findViewById(R.id.tvQuestHeader)
         tvNextLevelHint = findViewById(R.id.tvNextLevelHint)
         progressXp = findViewById(R.id.progressXp)
+        btnSelectApps = findViewById(R.id.btnSelectApps)
 
         tvSystemTag.text = "[SYSTEM // PLAYER: ${QuestRepository.PLAYER_NAME.uppercase()}]"
 
@@ -69,7 +64,6 @@ class MainActivity : AppCompatActivity() {
         val spinnerRank = findViewById<Spinner>(R.id.spinnerRank)
         val btnAddQuest = findViewById<Button>(R.id.btnAddQuest)
         val btnPermissions = findViewById<Button>(R.id.btnPermissions)
-        val btnSelectApps = findViewById<Button>(R.id.btnSelectApps)
         val rvQuests = findViewById<RecyclerView>(R.id.rvQuests)
 
         spinnerRank.adapter = ArrayAdapter(
@@ -86,6 +80,9 @@ class MainActivity : AppCompatActivity() {
                 QuestRepository.saveQuests(this, quests)
                 QuestRepository.addXp(this, if (isChecked) quest.xp else -quest.xp)
                 refreshPlayerHud()
+            },
+            onChangeRank = { quest ->
+                showChangeRankDialog(quest)
             },
             onDelete = { quest ->
                 quests.remove(quest)
@@ -129,6 +126,32 @@ class MainActivity : AppCompatActivity() {
 
         refreshPlayerHud()
         startBlockerServiceIfReady()
+    }
+
+    private fun showChangeRankDialog(quest: Quest) {
+        val labels = rankOptions.map { "${it.first} (+${it.second} XP)" }.toTypedArray()
+        val currentIndex = rankOptions.indexOfFirst { it.first == quest.rank }.coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle("CHANGE QUEST RANK")
+            .setSingleChoiceItems(labels, currentIndex) { dialog, which ->
+                val (newRank, newXp) = rankOptions[which]
+                val oldXp = quest.xp
+                quest.rank = newRank
+                quest.xp = newXp
+
+                if (quest.completed) {
+                    QuestRepository.addXp(this, newXp - oldXp)
+                }
+
+                QuestRepository.saveQuests(this, quests)
+                adapter.notifyDataSetChanged()
+                refreshPlayerHud()
+                Toast.makeText(this, "Rank set to $newRank (+$newXp XP)", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
     }
 
     override fun onResume() {
@@ -184,6 +207,9 @@ class MainActivity : AppCompatActivity() {
             tvShieldStatus.text = "BARRIER: DISENGAGED"
             tvShieldStatus.setTextColor(ContextCompat.getColor(this, R.color.emerald_clear))
         }
+
+        val editsLeft = QuestRepository.getRemainingSealEdits(this)
+        btnSelectApps.text = "RESTRICTED ($editsLeft/${QuestRepository.MAX_MONTHLY_SEAL_EDITS})"
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
@@ -255,6 +281,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAppPickerDialog() {
+        val editsLeft = QuestRepository.getRemainingSealEdits(this)
+        val currentlyBlocked = QuestRepository.getBlockedPackages(this).toMutableSet()
+
+        if (editsLeft <= 0) {
+            AlertDialog.Builder(this)
+                .setTitle("SEAL LOCKED (0/2 EDITS LEFT)")
+                .setMessage(
+                    "Player ${QuestRepository.PLAYER_NAME}: You have already used both monthly seal modifications.\n\n" +
+                    "${currentlyBlocked.size} apps remain sealed until ${QuestRepository.nextMonthResetDate()}."
+                )
+                .setPositiveButton("UNDERSTOOD", null)
+                .show()
+            return
+        }
+
         val pm = packageManager
         val installedApps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
             .filter { pm.getLaunchIntentForPackage(it.packageName) != null && it.packageName != packageName }
@@ -262,13 +303,12 @@ class MainActivity : AppCompatActivity() {
 
         val appNames = installedApps.map { pm.getApplicationLabel(it).toString() }.toTypedArray()
         val appPackages = installedApps.map { it.packageName }
-        val currentlyBlocked = QuestRepository.getBlockedPackages(this).toMutableSet()
         val checkedItems = BooleanArray(appPackages.size) { idx ->
             currentlyBlocked.contains(appPackages[idx])
         }
 
         AlertDialog.Builder(this)
-            .setTitle("SELECT RESTRICTED APPS")
+            .setTitle("RESTRICTED APPS ($editsLeft/2 EDITS LEFT)")
             .setMultiChoiceItems(appNames, checkedItems) { _, which, isChecked ->
                 if (isChecked) {
                     currentlyBlocked.add(appPackages[which])
@@ -277,8 +317,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .setPositiveButton("SAVE SEAL") { _, _ ->
-                QuestRepository.setBlockedPackages(this, currentlyBlocked)
-                Toast.makeText(this, "${currentlyBlocked.size} apps sealed", Toast.LENGTH_SHORT).show()
+                val saved = QuestRepository.tryUpdateBlockedPackages(this, currentlyBlocked)
+                if (saved) {
+                    val nowLeft = QuestRepository.getRemainingSealEdits(this)
+                    refreshPlayerHud()
+                    Toast.makeText(
+                        this,
+                        "${currentlyBlocked.size} apps sealed ($nowLeft/2 edits left this month)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    Toast.makeText(this, "Seal locked until next month!", Toast.LENGTH_SHORT).show()
+                }
             }
             .setNegativeButton("CANCEL", null)
             .show()
