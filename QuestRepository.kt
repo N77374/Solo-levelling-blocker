@@ -76,7 +76,15 @@ object QuestRepository {
     private fun archivePreviousDays(context: Context, allQuests: List<Quest>): MutableList<Quest> {
         val today = todayKey()
         val pastQuests = allQuests.filter { it.dateKey != today }
+        val carriedDailyQuests = pastQuests.map { it.copy(completed = false, dateKey = today) }
+
         val todayQuests = allQuests.filter { it.dateKey == today }.toMutableList()
+        val existingIds = todayQuests.map { it.id }.toSet()
+        for (daily in carriedDailyQuests) {
+            if (daily.id !in existingIds) {
+                todayQuests.add(daily)
+            }
+        }
 
         if (pastQuests.isNotEmpty()) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -89,9 +97,9 @@ object QuestRepository {
             val byDate = pastQuests.groupBy { it.dateKey }
             for ((date, dayList) in byDate) {
                 val existingForDate = parseQuestsArray(historyRoot.optString(date, null))
-                val existingIds = existingForDate.map { it.id }.toSet()
+                val archiveIds = existingForDate.map { it.id }.toSet()
                 for (item in dayList) {
-                    if (item.id !in existingIds) {
+                    if (item.id !in archiveIds) {
                         existingForDate.add(item)
                     }
                 }
@@ -165,3 +173,4 @@ object QuestRepository {
             .apply()
     }
 }
+    
