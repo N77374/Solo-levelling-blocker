@@ -10,8 +10,8 @@ import java.util.Locale
 data class Quest(
     val id: String,
     val title: String,
-    val rank: String,
-    val xp: Int,
+    var rank: String,
+    var xp: Int,
     var completed: Boolean,
     val dateKey: String = QuestRepository.todayKey()
 )
@@ -23,6 +23,19 @@ object QuestRepository {
     private const val KEY_DAILY_HISTORY = "daily_history_json"
     private const val KEY_BLOCKED_APPS = "blocked_packages"
     private const val KEY_TOTAL_XP = "total_xp"
+
+    val RANK_TIERS = listOf(
+        "E-RANK" to 20,
+        "D-RANK" to 35,
+        "C-RANK" to 50,
+        "B-RANK" to 75,
+        "A-RANK" to 100,
+        "S-RANK" to 150
+    )
+
+    fun xpForRank(rank: String): Int {
+        return RANK_TIERS.firstOrNull { it.first == rank }?.second ?: 20
+    }
 
     private val DEFAULT_DISTRACTIONS = setOf(
         "com.instagram.android",
@@ -173,4 +186,3 @@ object QuestRepository {
             .apply()
     }
 }
-    
