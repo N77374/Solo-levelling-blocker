@@ -26,8 +26,7 @@ class LockScreenActivity : AppCompatActivity() {
         val btnReturn = findViewById<Button>(R.id.btnReturnToQuests)
 
         val remaining = QuestRepository.getIncompleteCount(this)
-        tvMessage.text = "[$appLabel] IS SEALED BY THE SYSTEM.
-Complete all active quests to lift the barrier."
+        tvMessage.text = "[$appLabel] IS SEALED BY THE SYSTEM.\nComplete all active quests to lift the barrier."
         tvRemaining.text = "INCOMPLETE QUESTS: $remaining"
 
         btnReturn.setOnClickListener {
