@@ -2,6 +2,7 @@ package com.system.soloblocker
 
 import android.app.AlertDialog
 import android.app.AppOpsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.provider.Settings
+import android.text.TextUtils
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -121,6 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        quests = QuestRepository.getQuests(this)
         refreshPlayerHud()
         startBlockerServiceIfReady()
     }
@@ -153,6 +156,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val expectedComponent = ComponentName(this, QuestAccessibilityService::class.java)
+        val enabledServicesSetting = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+
+        val colonSplitter = TextUtils.SimpleStringSplitter(':')
+        colonSplitter.setString(enabledServicesSetting)
+        while (colonSplitter.hasNext()) {
+            val componentNameString = colonSplitter.next()
+            val enabledComponent = ComponentName.unflattenFromString(componentNameString)
+            if (enabledComponent != null && enabledComponent == expectedComponent) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun hasUsageStatsPermission(): Boolean {
         val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = appOps.unsafeCheckOpNoThrow(
@@ -164,6 +186,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestRequiredPermissions() {
+        if (!isAccessibilityServiceEnabled()) {
+            Toast.makeText(
+                this,
+                "Turn ON 'SYSTEM // Quest Blocker' under Accessibility",
+                Toast.LENGTH_LONG
+            ).show()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
         if (!hasUsageStatsPermission()) {
             Toast.makeText(this, "Enable Usage Access for SYSTEM Quest Blocker", Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
