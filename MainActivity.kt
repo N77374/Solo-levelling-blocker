@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDailyLogSummary: TextView
     private lateinit var tvXpCount: TextView
     private lateinit var tvShieldStatus: TextView
+    private lateinit var tvQuestHeader: TextView
     private lateinit var tvNextLevelHint: TextView
     private lateinit var progressXp: ProgressBar
 
@@ -58,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         tvDailyLogSummary = findViewById(R.id.tvDailyLogSummary)
         tvXpCount = findViewById(R.id.tvXpCount)
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
+        tvQuestHeader = findViewById(R.id.tvQuestHeader)
         tvNextLevelHint = findViewById(R.id.tvNextLevelHint)
         progressXp = findViewById(R.id.progressXp)
 
@@ -70,12 +72,11 @@ class MainActivity : AppCompatActivity() {
         val btnSelectApps = findViewById<Button>(R.id.btnSelectApps)
         val rvQuests = findViewById<RecyclerView>(R.id.rvQuests)
 
-        val spinnerAdapter = ArrayAdapter(
+        spinnerRank.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
             rankOptions.map { it.first }
         )
-        spinnerRank.adapter = spinnerAdapter
 
         quests = QuestRepository.getQuests(this)
         adapter = QuestAdapter(
@@ -154,7 +155,6 @@ class MainActivity : AppCompatActivity() {
         progressXp.max = xpPerLevel
         progressXp.progress = currentLevelXp
 
-        // Rank upgrades every 10 levels: LVL 1-9 (E), 10-19 (D), 20-29 (C), 30-39 (B), 40-49 (A), 50-59 (S), 60+ (Shadow Monarch)
         val rankInfo = when {
             level >= 60 -> "SHADOW MONARCH" to null
             level >= 50 -> "S-RANK HUNTER" to 60
@@ -174,9 +174,11 @@ class MainActivity : AppCompatActivity() {
         val (doneToday, xpToday) = QuestRepository.getTodayProgress(this)
         tvDailyLogSummary.text = "TODAY: $doneToday/${quests.size} DONE | +$xpToday XP"
 
-        val hasPending = quests.any { !it.completed }
-        if (hasPending) {
-            tvShieldStatus.text = "BARRIER: ACTIVE (${quests.count { !it.completed }} LEFT)"
+        val remaining = quests.count { !it.completed }
+        tvQuestHeader.text = "ACTIVE QUESTS ($remaining LEFT TO UNLOCK APPS)"
+
+        if (remaining > 0) {
+            tvShieldStatus.text = "BARRIER: ACTIVE ($remaining LEFT)"
             tvShieldStatus.setTextColor(ContextCompat.getColor(this, R.color.crimson_alert))
         } else {
             tvShieldStatus.text = "BARRIER: DISENGAGED"
