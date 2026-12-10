@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -18,11 +19,15 @@ data class Quest(
 
 object QuestRepository {
     const val PLAYER_NAME = "Nevil"
+    const val MAX_MONTHLY_SEAL_EDITS = 2
+
     private const val PREFS_NAME = "solo_system_prefs"
     private const val KEY_QUESTS = "quests_json"
     private const val KEY_DAILY_HISTORY = "daily_history_json"
     private const val KEY_BLOCKED_APPS = "blocked_packages"
     private const val KEY_TOTAL_XP = "total_xp"
+    private const val KEY_SEAL_EDIT_MONTH = "seal_edit_month"
+    private const val KEY_SEAL_EDIT_COUNT = "seal_edit_count"
 
     val RANK_TIERS = listOf(
         "E-RANK" to 20,
@@ -49,6 +54,57 @@ object QuestRepository {
 
     fun todayKey(): String {
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    }
+
+    fun currentMonthKey(): String {
+        return SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
+    }
+
+    fun nextMonthResetDate(): String {
+        val cal = Calendar.getInstance().apply {
+            add(Calendar.MONTH, 1)
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        return SimpleDateFormat("MMM 1, yyyy", Locale.US).format(cal.time)
+    }
+
+    fun getRemainingSealEdits(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val currentMonth = currentMonthKey()
+        val savedMonth = prefs.getString(KEY_SEAL_EDIT_MONTH, null)
+        if (savedMonth != currentMonth) {
+            prefs.edit()
+                .putString(KEY_SEAL_EDIT_MONTH, currentMonth)
+                .putInt(KEY_SEAL_EDIT_COUNT, 0)
+                .apply()
+            return MAX_MONTHLY_SEAL_EDITS
+        }
+        val used = prefs.getInt(KEY_SEAL_EDIT_COUNT, 0)
+        return (MAX_MONTHLY_SEAL_EDITS - used).coerceAtLeast(0)
+    }
+
+    fun tryUpdateBlockedPackages(context: Context, newPackages: Set<String>): Boolean {
+        val currentPackages = getBlockedPackages(context)
+        if (newPackages == currentPackages) {
+            return true // No change made; don't consume a monthly edit
+        }
+
+        val remaining = getRemainingSealEdits(context)
+        if (remaining <= 0) {
+            return false
+        }
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val currentMonth = currentMonthKey()
+        val used = prefs.getInt(KEY_SEAL_EDIT_COUNT, 0)
+
+        prefs.edit()
+            .putString(KEY_SEAL_EDIT_MONTH, currentMonth)
+            .putInt(KEY_SEAL_EDIT_COUNT, used + 1)
+            .putStringSet(KEY_BLOCKED_APPS, newPackages)
+            .apply()
+
+        return true
     }
 
     private fun parseQuestsArray(raw: String?): MutableList<Quest> {
@@ -177,12 +233,5 @@ object QuestRepository {
     fun getBlockedPackages(context: Context): Set<String> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getStringSet(KEY_BLOCKED_APPS, DEFAULT_DISTRACTIONS) ?: DEFAULT_DISTRACTIONS
-    }
-
-    fun setBlockedPackages(context: Context, packages: Set<String>) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putStringSet(KEY_BLOCKED_APPS, packages)
-            .apply()
     }
 }
