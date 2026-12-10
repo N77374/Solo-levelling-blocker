@@ -83,14 +83,8 @@ class AppBlockerService : Service() {
         if (!Settings.canDrawOverlays(this)) return
         if (popupView != null) return
 
-        val allQuests = QuestRepository.getQuests(this)
-        val incomplete = allQuests.filter { !it.completed }
+        val incomplete = QuestRepository.getQuests(this).filter { !it.completed }
         if (incomplete.isEmpty()) return
-
-        // Prioritize Stage 1 (DAILY_NECESSARY) at the top, followed by Stage 2 (TEMP_NECESSARY)
-        val ordered = incomplete.sortedBy {
-            if (it.category == QuestCategory.DAILY_NECESSARY) 0 else 1
-        }
 
         val inflater = LayoutInflater.from(this)
         val view = inflater.inflate(R.layout.view_system_popup, null)
@@ -101,12 +95,9 @@ class AppBlockerService : Service() {
         val btnOpenApp = view.findViewById<Button>(R.id.btnPopupOpenApp)
 
         tvPlayer.text = "PLAYER: ${QuestRepository.PLAYER_NAME.uppercase()}"
-
-        val taskLines = ordered.joinToString("\n") { q ->
-            val tag = if (q.category == QuestCategory.DAILY_NECESSARY) "DAILY" else "TEMP"
-            "• [$tag • ${q.rank}] ${q.title}"
+        tvTaskList.text = incomplete.joinToString("\n") { q ->
+            "• [${q.rank}] ${q.title} (+${q.xp} XP)"
         }
-        tvTaskList.text = taskLines
 
         btnDismiss.setOnClickListener {
             removeSystemPopup()
