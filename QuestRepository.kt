@@ -3,18 +3,24 @@ package com.system.soloblocker
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class Quest(
     val id: String,
     val title: String,
     val rank: String,
     val xp: Int,
-    var completed: Boolean
+    var completed: Boolean,
+    val dateKey: String = QuestRepository.todayKey()
 )
 
 object QuestRepository {
+    const val PLAYER_NAME = "Nevil"
     private const val PREFS_NAME = "solo_system_prefs"
     private const val KEY_QUESTS = "quests_json"
+    private const val KEY_DAILY_HISTORY = "daily_history_json"
     private const val KEY_BLOCKED_APPS = "blocked_packages"
     private const val KEY_TOTAL_XP = "total_xp"
 
@@ -28,9 +34,12 @@ object QuestRepository {
         "com.snapchat.android"
     )
 
-    fun getQuests(context: Context): MutableList<Quest> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_QUESTS, null) ?: return mutableListOf()
+    fun todayKey(): String {
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    }
+
+    private fun parseQuestsArray(raw: String?): MutableList<Quest> {
+        if (raw.isNullOrBlank()) return mutableListOf()
         val arr = JSONArray(raw)
         val list = mutableListOf<Quest>()
         for (i in 0 until arr.length()) {
@@ -41,14 +50,15 @@ object QuestRepository {
                     title = obj.getString("title"),
                     rank = obj.getString("rank"),
                     xp = obj.getInt("xp"),
-                    completed = obj.getBoolean("completed")
+                    completed = obj.getBoolean("completed"),
+                    dateKey = obj.optString("dateKey", todayKey())
                 )
             )
         }
         return list
     }
 
-    fun saveQuests(context: Context, quests: List<Quest>) {
+    private fun toJsonString(quests: List<Quest>): String {
         val arr = JSONArray()
         for (q in quests) {
             val obj = JSONObject()
@@ -57,12 +67,67 @@ object QuestRepository {
             obj.put("rank", q.rank)
             obj.put("xp", q.xp)
             obj.put("completed", q.completed)
+            obj.put("dateKey", q.dateKey)
             arr.put(obj)
         }
+        return arr.toString()
+    }
+
+    private fun archivePreviousDays(context: Context, allQuests: List<Quest>): MutableList<Quest> {
+        val today = todayKey()
+        val pastQuests = allQuests.filter { it.dateKey != today }
+        val todayQuests = allQuests.filter { it.dateKey == today }.toMutableList()
+
+        if (pastQuests.isNotEmpty()) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val historyRoot = try {
+                JSONObject(prefs.getString(KEY_DAILY_HISTORY, "{}") ?: "{}")
+            } catch (_: Exception) {
+                JSONObject()
+            }
+
+            val byDate = pastQuests.groupBy { it.dateKey }
+            for ((date, dayList) in byDate) {
+                val existingForDate = parseQuestsArray(historyRoot.optString(date, null))
+                val existingIds = existingForDate.map { it.id }.toSet()
+                for (item in dayList) {
+                    if (item.id !in existingIds) {
+                        existingForDate.add(item)
+                    }
+                }
+                historyRoot.put(date, JSONArray(toJsonString(existingForDate)))
+            }
+
+            prefs.edit()
+                .putString(KEY_DAILY_HISTORY, historyRoot.toString())
+                .putString(KEY_QUESTS, toJsonString(todayQuests))
+                .apply()
+        }
+
+        return todayQuests
+    }
+
+    fun getQuests(context: Context): MutableList<Quest> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_QUESTS, null) ?: return mutableListOf()
+        val parsed = parseQuestsArray(raw)
+        return archivePreviousDays(context, parsed)
+    }
+
+    fun saveQuests(context: Context, quests: List<Quest>) {
+        val today = todayKey()
+        val normalized = quests.map { it.copy(dateKey = today) }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_QUESTS, arr.toString())
+            .putString(KEY_QUESTS, toJsonString(normalized))
             .apply()
+    }
+
+    fun getTodayProgress(context: Context): Pair<Int, Int> {
+        val todayQuests = getQuests(context)
+        val completedCount = todayQuests.count { it.completed }
+        val earnedXpToday = todayQuests.filter { it.completed }.sumOf { it.xp }
+        return completedCount to earnedXpToday
     }
 
     fun hasIncompleteQuests(context: Context): Boolean {
