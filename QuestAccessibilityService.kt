@@ -42,7 +42,6 @@ class QuestAccessibilityService : AccessibilityService() {
         try {
             startActivity(lockIntent)
         } catch (_: Exception) {
-            // Fallback to Home if starting an activity directly is restricted by OEM/OS state
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
     }
