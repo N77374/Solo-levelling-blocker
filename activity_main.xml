@@ -84,7 +84,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="monospace"
-                    android:text="TODAY: 0/0 DONE | 0 XP"
+                    android:text="TODAY: 0/0 DONE | +0 XP"
                     android:textColor="@color/text_muted"
                     android:textSize="10sp" />
             </LinearLayout>
