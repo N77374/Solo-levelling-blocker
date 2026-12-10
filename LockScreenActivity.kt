@@ -13,23 +13,14 @@ class LockScreenActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_lock_screen)
 
-        val blockedPkg = intent.getStringExtra("BLOCKED_PACKAGE") ?: "DISTRACTION"
-        val appLabel = try {
-            val appInfo = packageManager.getApplicationInfo(blockedPkg, 0)
-            packageManager.getApplicationLabel(appInfo).toString().uppercase()
-        } catch (e: Exception) {
-            blockedPkg.uppercase()
-        }
-
-        val tvMessage = findViewById<TextView>(R.id.tvBlockedAppMessage)
-        val tvRemaining = findViewById<TextView>(R.id.tvRemainingQuestsCount)
-        val btnReturn = findViewById<Button>(R.id.btnReturnToQuests)
-
+        val blockedPkg = intent.getStringExtra("BLOCKED_PACKAGE") ?: "RESTRICTED APP"
         val remaining = QuestRepository.getIncompleteCount(this)
-        tvMessage.text = "[$appLabel] IS SEALED BY THE SYSTEM.\nComplete all active quests to lift the barrier."
-        tvRemaining.text = "INCOMPLETE QUESTS: $remaining"
 
-        btnReturn.setOnClickListener {
+        findViewById<TextView>(R.id.tvLockTitle).text = "ACCESS DENIED"
+        findViewById<TextView>(R.id.tvLockSubtitle).text =
+            "PLAYER ${QuestRepository.PLAYER_NAME.uppercase()}: $remaining DAILY QUEST(S) REMAINING\nTARGET: $blockedPkg"
+
+        findViewById<Button>(R.id.btnReturnToQuests).setOnClickListener {
             val intent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
@@ -37,11 +28,22 @@ class LockScreenActivity : AppCompatActivity() {
             finish()
         }
 
-        // Prevent bypassing the lock screen via the system Back button
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // Keep player locked on System Warning screen
+                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                startActivity(homeIntent)
+                finish()
             }
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!QuestRepository.hasIncompleteQuests(this)) {
+            finish()
+        }
     }
 }
