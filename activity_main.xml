@@ -29,7 +29,7 @@
                 android:layout_weight="1"
                 android:fontFamily="monospace"
                 android:letterSpacing="0.12"
-                android:text="[SYSTEM // PLAYER STATUS]"
+                android:text="[SYSTEM // PLAYER: NEVIL]"
                 android:textColor="@color/glow_purple"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -62,16 +62,32 @@
                 android:textSize="24sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/tvRankTitle"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:fontFamily="monospace"
-                android:text="E-RANK HUNTER"
-                android:textColor="@color/text_muted"
-                android:textSize="13sp" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvRankTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="E-RANK HUNTER"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvDailyLogSummary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="monospace"
+                    android:text="TODAY: 0/0 DONE | 0 XP"
+                    android:textColor="@color/text_muted"
+                    android:textSize="10sp" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tvXpCount"
@@ -93,6 +109,16 @@
             android:progress="0"
             android:progressBackgroundTint="@color/border_subtle"
             android:progressTint="@color/neon_purple" />
+
+        <TextView
+            android:id="@+id/tvNextLevelHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="monospace"
+            android:text="100 XP TO LVL 2 • NEXT RANK AT LVL 10"
+            android:textColor="@color/text_muted"
+            android:textSize="10sp" />
     </LinearLayout>
 
     <!-- Permissions & Guard Control Bar -->
@@ -206,3 +232,4 @@
         android:layout_weight="1" />
 
 </LinearLayout>
+            
