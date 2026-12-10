@@ -30,10 +30,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var quests: MutableList<Quest>
     private lateinit var adapter: QuestAdapter
 
+    private lateinit var tvSystemTag: TextView
     private lateinit var tvLevel: TextView
     private lateinit var tvRankTitle: TextView
+    private lateinit var tvDailyLogSummary: TextView
     private lateinit var tvXpCount: TextView
     private lateinit var tvShieldStatus: TextView
+    private lateinit var tvNextLevelHint: TextView
     private lateinit var progressXp: ProgressBar
 
     private val rankOptions = listOf(
@@ -49,11 +52,16 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        tvSystemTag = findViewById(R.id.tvSystemTag)
         tvLevel = findViewById(R.id.tvLevel)
         tvRankTitle = findViewById(R.id.tvRankTitle)
+        tvDailyLogSummary = findViewById(R.id.tvDailyLogSummary)
         tvXpCount = findViewById(R.id.tvXpCount)
         tvShieldStatus = findViewById(R.id.tvShieldStatus)
+        tvNextLevelHint = findViewById(R.id.tvNextLevelHint)
         progressXp = findViewById(R.id.progressXp)
+
+        tvSystemTag.text = "[SYSTEM // PLAYER: ${QuestRepository.PLAYER_NAME.uppercase()}]"
 
         val etQuestInput = findViewById<EditText>(R.id.etQuestInput)
         val spinnerRank = findViewById<Spinner>(R.id.spinnerRank)
@@ -100,7 +108,8 @@ class MainActivity : AppCompatActivity() {
                     title = title,
                     rank = rankName,
                     xp = xpVal,
-                    completed = false
+                    completed = false,
+                    dateKey = QuestRepository.todayKey()
                 )
             )
             QuestRepository.saveQuests(this, quests)
@@ -123,28 +132,47 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        quests = QuestRepository.getQuests(this)
+        val freshQuests = QuestRepository.getQuests(this)
+        quests.clear()
+        quests.addAll(freshQuests)
+        if (::adapter.isInitialized) {
+            adapter.notifyDataSetChanged()
+        }
         refreshPlayerHud()
         startBlockerServiceIfReady()
     }
 
     private fun refreshPlayerHud() {
         val totalXp = QuestRepository.getTotalXp(this)
-        val level = (totalXp / 100) + 1
-        val currentLevelXp = totalXp % 100
+        val xpPerLevel = 100
+        val level = (totalXp / xpPerLevel) + 1
+        val currentLevelXp = totalXp % xpPerLevel
+        val xpRemainingForNextLevel = xpPerLevel - currentLevelXp
 
         tvLevel.text = "LVL $level"
-        tvXpCount.text = "$currentLevelXp / 100 XP"
+        tvXpCount.text = "$currentLevelXp / $xpPerLevel XP"
+        progressXp.max = xpPerLevel
         progressXp.progress = currentLevelXp
 
-        tvRankTitle.text = when {
-            level >= 20 -> "SHADOW MONARCH"
-            level >= 15 -> "S-RANK HUNTER"
-            level >= 10 -> "A-RANK HUNTER"
-            level >= 6 -> "B-RANK HUNTER"
-            level >= 3 -> "C-RANK HUNTER"
-            else -> "E-RANK HUNTER"
+        // Rank upgrades every 10 levels: LVL 1-9 (E), 10-19 (D), 20-29 (C), 30-39 (B), 40-49 (A), 50-59 (S), 60+ (Shadow Monarch)
+        val rankInfo = when {
+            level >= 60 -> "SHADOW MONARCH" to null
+            level >= 50 -> "S-RANK HUNTER" to 60
+            level >= 40 -> "A-RANK HUNTER" to 50
+            level >= 30 -> "B-RANK HUNTER" to 40
+            level >= 20 -> "C-RANK HUNTER" to 30
+            level >= 10 -> "D-RANK HUNTER" to 20
+            else -> "E-RANK HUNTER" to 10
         }
+
+        tvRankTitle.text = rankInfo.first
+        val rankMilestoneText = rankInfo.second?.let { nextRankLvl ->
+            "NEXT RANK AT LVL $nextRankLvl"
+        } ?: "MAX RANK REACHED"
+        tvNextLevelHint.text = "$xpRemainingForNextLevel XP TO LVL ${level + 1} • $rankMilestoneText"
+
+        val (doneToday, xpToday) = QuestRepository.getTodayProgress(this)
+        tvDailyLogSummary.text = "TODAY: $doneToday/${quests.size} DONE | +$xpToday XP"
 
         val hasPending = quests.any { !it.completed }
         if (hasPending) {
