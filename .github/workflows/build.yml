@@ -12,9 +12,11 @@ jobs:
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
 
-          # Move module build.gradle.kts into app/ and restore root build.gradle.kts
-          mv build.gradle.kts app/build.gradle.kts
+          if [ -f "build.gradle.kts" ]; then
+            mv build.gradle.kts app/build.gradle.kts
+          fi
           cat << 'EOF' > build.gradle.kts
           plugins {
               id("com.android.application") version "8.2.2" apply false
@@ -22,12 +24,12 @@ jobs:
           }
           EOF
 
-          # Move manifest, Kotlin files, and XML resources into their exact folders
-          mv AndroidManifest.xml app/src/main/
-          mv *.kt app/src/main/java/com/system/soloblocker/
-          mv activity_*.xml item_quest.xml app/src/main/res/layout/
-          mv bg_*.xml app/src/main/res/drawable/
-          mv colors.xml styles.xml app/src/main/res/values/
+          [ -f "AndroidManifest.xml" ] && mv AndroidManifest.xml app/src/main/
+          ls *.kt >/dev/null 2>&1 && mv *.kt app/src/main/java/com/system/soloblocker/ || true
+          ls activity_*.xml item_quest.xml >/dev/null 2>&1 && mv activity_*.xml item_quest.xml app/src/main/res/layout/ || true
+          ls bg_*.xml >/dev/null 2>&1 && mv bg_*.xml app/src/main/res/drawable/ || true
+          ls colors.xml styles.xml >/dev/null 2>&1 && mv colors.xml styles.xml app/src/main/res/values/ || true
+          ls accessibility_service_config.xml >/dev/null 2>&1 && mv accessibility_service_config.xml app/src/main/res/xml/ || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
