@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 class QuestAdapter(
     private val quests: MutableList<Quest>,
     private val onToggle: (Quest, Boolean) -> Unit,
+    private val onChangeRank: (Quest) -> Unit,
     private val onDelete: (Quest) -> Unit
 ) : RecyclerView.Adapter<QuestAdapter.QuestViewHolder>() {
 
@@ -32,7 +33,7 @@ class QuestAdapter(
         holder.cbDone.setOnCheckedChangeListener(null)
         holder.cbDone.isChecked = quest.completed
         holder.tvTitle.text = quest.title
-        holder.tvMeta.text = "[${quest.rank}] +${quest.xp} XP"
+        holder.tvMeta.text = "[${quest.rank}] +${quest.xp} XP  •  TAP TO CHANGE RANK"
 
         if (quest.completed) {
             holder.tvTitle.paintFlags = holder.tvTitle.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
@@ -44,6 +45,12 @@ class QuestAdapter(
 
         holder.cbDone.setOnCheckedChangeListener { _, isChecked ->
             onToggle(quest, isChecked)
+        }
+        holder.tvMeta.setOnClickListener {
+            onChangeRank(quest)
+        }
+        holder.tvTitle.setOnClickListener {
+            onChangeRank(quest)
         }
         holder.btnDelete.setOnClickListener {
             onDelete(quest)
