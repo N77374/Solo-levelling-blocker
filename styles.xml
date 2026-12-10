@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SoloBlocker" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/void_black</item>
+        <item name="android:statusBarColor">@color/void_black</item>
+        <item name="android:navigationBarColor">@color/void_black</item>
+        <item name="colorPrimary">@color/neon_purple</item>
+        <item name="colorSecondary">@color/electric_violet</item>
+    </style>
+
+    <style name="Theme.SoloBlocker.FullScreen" parent="Theme.SoloBlocker">
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

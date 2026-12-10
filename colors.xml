@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pure Pitch-Black Central Theme -->
+    <color name="void_black">#040407</color>
+    <color name="panel_black">#09090F</color>
+    <color name="card_black">#0E0E17</color>
+    <color name="border_subtle">#1A1A28</color>
+
+    <!-- Edge-Only Neon Purple System Accents -->
+    <color name="neon_purple">#9D4EDD</color>
+    <color name="electric_violet">#7B2CBF</color>
+    <color name="deep_shadow_purple">#240046</color>
+    <color name="glow_purple">#C77DFF</color>
+
+    <!-- Typography & Status -->
+    <color name="text_primary">#F4F4F9</color>
+    <color name="text_muted">#7C7C96</color>
+    <color name="crimson_alert">#FF2A5F</color>
+    <color name="emerald_clear">#00F59B</color>
+</resources>
