@@ -26,7 +26,7 @@ jobs:
 
           [ -f "AndroidManifest.xml" ] && mv AndroidManifest.xml app/src/main/
           ls *.kt >/dev/null 2>&1 && mv *.kt app/src/main/java/com/system/soloblocker/ || true
-          ls activity_*.xml item_quest.xml >/dev/null 2>&1 && mv activity_*.xml item_quest.xml app/src/main/res/layout/ || true
+          ls activity_*.xml item_quest.xml view_system_popup.xml >/dev/null 2>&1 && mv activity_*.xml item_quest.xml view_system_popup.xml app/src/main/res/layout/ || true
           ls bg_*.xml >/dev/null 2>&1 && mv bg_*.xml app/src/main/res/drawable/ || true
           ls colors.xml styles.xml >/dev/null 2>&1 && mv colors.xml styles.xml app/src/main/res/values/ || true
           ls accessibility_service_config.xml >/dev/null 2>&1 && mv accessibility_service_config.xml app/src/main/res/xml/ || true
